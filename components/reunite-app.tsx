@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, Bell, Check, ChevronDown, CircleHelp, Clock3, Compass, FileCheck2, HeartHandshake, LayoutDashboard, MapPin, Menu, MessageSquareText, Package, Plus, Search, ShieldCheck, Sparkles, UserRound, Users, X } from 'lucide-react'
 
 const nav = [
@@ -55,9 +55,96 @@ function ItemCard({ item, index = 0 }: { item: typeof items[number]; index?: num
 
 function ReportForm({ found = false }: { found?: boolean }) {
   const [submitted, setSubmitted] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [attempted, setAttempted] = useState(false)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [imageError, setImageError] = useState('')
+  const [submitError, setSubmitError] = useState('')
+  const [photoName, setPhotoName] = useState('')
   const title = found ? 'Report a found item' : 'Report a lost item'
-  return <div className="content-page"><PageHeading eyebrow={found ? 'HELP SOMEONE REUNITE' : 'LET’S FIND IT'} title={title} description={found ? 'A few details can help this item find its way back to its owner.' : 'Tell us what went missing. The more details you share, the better we can match it.'}/><div className="report-layout"><form className="panel report-form" onSubmit={(e) => {e.preventDefault(); setSubmitted(true)}}><div className="image-upload"><label htmlFor="report-image">Item photo <span>Optional · JPG, PNG, or WEBP</span></label><input id="report-image" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload an item photo" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file && file.type.startsWith('image/')) setImagePreview(URL.createObjectURL(file)); else setImagePreview(null) }}/>{imagePreview && <img className="image-preview" src={imagePreview} alt="Preview of the item photo you selected"/>}</div><div className="form-section"><div className="form-section-heading"><span>01</span><div><h3>Item details</h3><p>Start with the basics</p></div></div><div className="form-grid"><label>Item name<input required placeholder="e.g. Black leather wallet"/></label><label>Category<select required defaultValue=""><option value="" disabled>Select a category</option><option>Electronics</option><option>Bags & luggage</option><option>Clothing & accessories</option><option>Personal items</option><option>Keys & cards</option><option>Other</option></select></label><label className="full-field">Description<textarea required placeholder="Color, brand, distinctive marks, or anything else that could help identify it…" rows={4}/></label></div></div><div className="form-section"><div className="form-section-heading"><span>02</span><div><h3>Where & when</h3><p>Help us narrow down the search</p></div></div><div className="form-grid"><label>Location<input required placeholder="e.g. North Campus Library"/></label><label>Date {found ? 'found' : 'last seen'}<input required type="date"/></label></div></div><div className="form-section"><div className="form-section-heading"><span>03</span><div><h3>Contact & handoff</h3><p>Share a safe way to reach you</p></div></div><div className="form-grid"><label>Contact email<input required type="email" placeholder="you@example.com"/></label><label>Preferred handoff<select defaultValue="Public pickup point"><option>Public pickup point</option><option>Campus / venue help desk</option><option>Message first</option></select></label></div></div>{submitted && <div className="success-message"><Check size={16}/> Demo report submitted. It’s visible in this session only — no data is saved.</div>}<div className="form-actions"><span><ShieldCheck size={15}/> Your contact details stay private.</span><button className="button button-primary" type="submit">Submit report <ArrowRight size={15}/></button></div></form><aside className="panel report-aside"><div className="tip-icon"><Sparkles size={19}/></div><h3>Help us find the right match</h3><p>Our demo matching looks at a few simple details to find similar reports.</p><div className="tip-row"><span>01</span><p><strong>Be specific</strong><br/>Brand, color, and unique details help.</p></div><div className="tip-row"><span>02</span><p><strong>Add a location</strong><br/>A nearby landmark is useful too.</p></div><div className="tip-row"><span>03</span><p><strong>Keep secrets private</strong><br/>Save a unique detail to verify ownership.</p></div><div className="privacy-box"><ShieldCheck size={16}/><span>Don’t include serial numbers, home addresses, or sensitive personal information.</span></div></aside></div></div>
+
+  useEffect(() => () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview)
+  }, [imagePreview])
+
+  function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0]
+    setImageError('')
+    setImagePreview(null)
+    setPhotoName('')
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setImageError('Choose a JPG, PNG, or WEBP image.')
+      event.currentTarget.value = ''
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError('That image is larger than 5 MB. Choose a smaller file.')
+      event.currentTarget.value = ''
+      return
+    }
+    setPhotoName(file.name)
+    setImagePreview(URL.createObjectURL(file))
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setAttempted(true)
+    setSubmitError('')
+    if (!event.currentTarget.reportValidity()) return
+    setIsSubmitting(true)
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 650))
+      setSubmitted(true)
+    } catch {
+      setSubmitError('Your report could not be prepared. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return <div className="content-page">
+    <PageHeading eyebrow={found ? 'HELP SOMEONE REUNITE' : 'LET’S FIND IT'} title={title} description={found ? 'A few details can help this item find its way back to its owner.' : 'Tell us what went missing. The more details you share, the better we can match it.'}/>
+    <div className="report-layout">
+      <form className="panel report-form" onSubmit={handleSubmit} onInvalid={(event) => { setAttempted(true); if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) event.target.setAttribute('aria-invalid', 'true') }} onInput={(event) => { const field = event.target; if ((field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) && field.validity.valid) field.removeAttribute('aria-invalid') }} noValidate aria-busy={isSubmitting} aria-describedby={attempted ? 'form-validation-note' : undefined}>
+        <div className="report-form-intro"><span className="required-note"><span aria-hidden="true">*</span> Required fields</span><p>Your report stays in this demo session and is not sent anywhere.</p></div>
+        <div className="image-upload">
+          <label htmlFor="report-image">Item photo <span>Optional · JPG, PNG, or WEBP · Up to 5 MB</span></label>
+          <input id="report-image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby={imageError ? 'image-error' : 'image-help'} onChange={handleImageChange}/>
+          <span id="image-help" className="field-hint">A clear photo can make an item easier to recognize.</span>
+          {imageError && <p id="image-error" className="form-error" role="alert">{imageError}</p>}
+          {imagePreview && <div className="image-preview-wrap"><img className="image-preview" src={imagePreview} alt={`Preview of ${photoName}`}/><span className="photo-file-name">{photoName}</span><button className="remove-photo" type="button" onClick={() => { setImagePreview(null); setPhotoName(''); const input = document.getElementById('report-image') as HTMLInputElement | null; if (input) input.value = '' }}>Remove photo</button></div>}
+        </div>
+        <div className="form-section">
+          <div className="form-section-heading"><span>01</span><div><h3>Item details</h3><p>Start with the basics</p></div></div>
+          <div className="form-grid">
+            <label htmlFor="item-name"><span className="form-label-text">Item name <span className="required-mark" aria-hidden="true">*</span></span><input id="item-name" name="itemName" required maxLength={100} autoComplete="off" placeholder="e.g. Black leather wallet" aria-describedby="item-name-hint"/><small id="item-name-hint" className="field-hint">Use a short, recognizable name.</small></label>
+            <label htmlFor="item-category"><span className="form-label-text">Category <span className="required-mark" aria-hidden="true">*</span></span><select id="item-category" name="category" required defaultValue=""><option value="" disabled>Select a category</option><optgroup label="Everyday essentials"><option>Electronics</option><option>Bags & luggage</option><option>Clothing & accessories</option><option>Personal items</option><option>Keys & cards</option></optgroup><optgroup label="Other"><option>Other</option></optgroup></select></label>
+            <label className="full-field" htmlFor="item-description"><span className="form-label-text">Description <span className="required-mark" aria-hidden="true">*</span></span><textarea id="item-description" name="description" required minLength={10} maxLength={600} placeholder="Color, brand, distinctive marks, or anything else that could help identify it…" rows={4} aria-describedby="description-hint"/><small id="description-hint" className="field-hint">Avoid sharing private identifying details. 10–600 characters.</small></label>
+          </div>
+        </div>
+        <div className="form-section">
+          <div className="form-section-heading"><span>02</span><div><h3>Where & when</h3><p>Help us narrow down the search</p></div></div>
+          <div className="form-grid">
+            <label htmlFor="item-location"><span className="form-label-text">Location <span className="required-mark" aria-hidden="true">*</span></span><input id="item-location" name="location" required maxLength={160} autoComplete="off" placeholder="e.g. North Campus Library" aria-describedby="location-hint"/><small id="location-hint" className="field-hint">Use a public place or nearby landmark.</small></label>
+            <label htmlFor="item-date"><span className="form-label-text">Date {found ? 'found' : 'last seen'} <span className="required-mark" aria-hidden="true">*</span></span><input id="item-date" name="date" required type="date" max={new Date().toISOString().slice(0, 10)} aria-describedby="date-hint"/><small id="date-hint" className="field-hint">Choose today or an earlier date.</small></label>
+          </div>
+        </div>
+        <div className="form-section">
+          <div className="form-section-heading"><span>03</span><div><h3>Contact & handoff</h3><p>Share a safe way to reach you</p></div></div>
+          <div className="form-grid">
+            <label htmlFor="contact-email"><span className="form-label-text">Contact email <span className="required-mark" aria-hidden="true">*</span></span><input id="contact-email" name="email" required type="email" maxLength={254} autoComplete="email" placeholder="you@example.com"/></label>
+            <label htmlFor="handoff-method">Preferred handoff<select id="handoff-method" name="handoff" defaultValue="Public pickup point"><option>Public pickup point</option><option>Campus / venue help desk</option><option>Message first</option></select></label>
+          </div>
+        </div>
+        {attempted && <p id="form-validation-note" className="validation-note" role="status">Please review any highlighted required fields before submitting.</p>}
+        {submitError && <p className="form-error" role="alert">{submitError}</p>}
+        {submitted && <div className="success-message" role="status"><Check size={16}/> Demo report submitted. It’s visible in this session only — no data is saved.</div>}
+        <div className="form-actions"><span><ShieldCheck size={15}/> Your contact details stay private.</span><button className="button button-primary" type="submit" disabled={isSubmitting || submitted} aria-live="polite">{isSubmitting ? <><span className="submit-spinner" aria-hidden="true"/> Submitting…</> : submitted ? <><Check size={15}/> Report submitted</> : <>Submit report <ArrowRight size={15}/></>}</button></div>
+      </form>
+      <aside className="panel report-aside"><div className="tip-icon"><Sparkles size={19}/></div><h3>Help us find the right match</h3><p>Our demo matching looks at a few simple details to find similar reports.</p><div className="tip-row"><span>01</span><p><strong>Be specific</strong><br/>Brand, color, and unique details help.</p></div><div className="tip-row"><span>02</span><p><strong>Add a location</strong><br/>A nearby landmark is useful too.</p></div><div className="tip-row"><span>03</span><p><strong>Keep secrets private</strong><br/>Save a unique detail to verify ownership.</p></div><div className="privacy-box"><ShieldCheck size={16}/><span>Don’t include serial numbers, home addresses, or sensitive personal information.</span></div></aside>
+    </div>
+  </div>
 }
 
 function PageHeading({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: React.ReactNode }) { return <div className="page-heading"><div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>{action}</div> }
