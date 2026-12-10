@@ -3,8 +3,8 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'ReUnite AI — Every Lost Item Deserves a Way Back',
-  description: 'A smarter, more thoughtful way to reunite people with the items they have lost.',
+  title: 'ReUnite AI — Lost Something? Let’s Find It.',
+  description: 'Report a lost item, report a found item, and explore thoughtful AI-powered matches in your community.',
   generator: 'v0.app',
   icons: {
     icon: [
